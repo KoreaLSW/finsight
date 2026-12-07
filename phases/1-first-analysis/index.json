@@ -1,0 +1,15 @@
+{
+  "project": "FinSight",
+  "phase": "1-first-analysis",
+  "steps": [
+    { "step": 0, "name": "file-reading", "status": "pending" },
+    { "step": 1, "name": "transaction-normalize", "status": "pending" },
+    { "step": 2, "name": "analysis-engine", "status": "pending" },
+    { "step": 3, "name": "plan-rules", "status": "pending" },
+    { "step": 4, "name": "claude-service", "status": "pending" },
+    { "step": 5, "name": "auth", "status": "pending" },
+    { "step": 6, "name": "analyses-api", "status": "pending" },
+    { "step": 7, "name": "dashboard-ui", "status": "pending" },
+    { "step": 8, "name": "result-ui", "status": "pending" }
+  ]
+}

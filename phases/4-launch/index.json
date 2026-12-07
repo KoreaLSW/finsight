@@ -1,0 +1,8 @@
+{
+  "project": "FinSight",
+  "phase": "4-launch",
+  "steps": [
+    { "step": 0, "name": "deploy-prep", "status": "pending" },
+    { "step": 1, "name": "scenario-qa", "status": "pending" }
+  ]
+}

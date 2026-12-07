@@ -1,0 +1,9 @@
+{
+  "phases": [
+    { "dir": "0-foundation", "status": "pending" },
+    { "dir": "1-first-analysis", "status": "pending" },
+    { "dir": "2-billing", "status": "pending" },
+    { "dir": "3-acquisition", "status": "pending" },
+    { "dir": "4-launch", "status": "pending" }
+  ]
+}

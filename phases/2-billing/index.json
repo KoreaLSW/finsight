@@ -1,0 +1,9 @@
+{
+  "project": "FinSight",
+  "phase": "2-billing",
+  "steps": [
+    { "step": 0, "name": "polar-checkout", "status": "pending" },
+    { "step": 1, "name": "polar-webhook", "status": "pending" },
+    { "step": 2, "name": "plan-ui", "status": "pending" }
+  ]
+}
