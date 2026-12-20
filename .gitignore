@@ -4,6 +4,17 @@ out/
 next-env.d.ts
 tsconfig.tsbuildinfo
 
+# local environment variables
+.env
+.env.*
+!.env.example
+
 # phase execution outputs
 phases/**/phase*-output.json
 phases/**/step*-output.json
+
+# vercel link 결과 (orgId, projectId)
+.vercel
+
+.vercel
+.env*
