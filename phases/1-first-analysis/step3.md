@@ -37,7 +37,7 @@ export type PlanState =
 export function getPlanState(input: { freeUsed: number; subscription: SubscriptionRow | null; usedMicroUsd: number; now: Date }): PlanState;
 export function uploadError(state: PlanState): AppError | null;               // S2.29
 export function planMessage(state: PlanState): { text: string; warning?: string }; // USER_FLOWS §3 문구
-// request-limits.ts — 60초 3회, 무료 일일 요청·실패 기본값과 재시도 시각(KST) 계산
+// retry-at.ts — 다음 날 00:00(KST) 계산. 무료 일일 실패 3회는 constants.ts
 ```
 
 - 판정 순서는 USER_FLOWS §3 표의 위에서 아래다. 해지됨은 `free` 또는 `free_exhausted`가 된다.

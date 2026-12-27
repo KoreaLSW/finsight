@@ -15,7 +15,7 @@
 ## 작업
 
 1. `recharts` 설치.
-2. **저장 결과 읽기** `src/lib/analysis/stored-result.ts`(TDD): `parseStoredResult(json: unknown): AnalysisResult | null`. zod로 검증하고 `schemaVersion`별로 분기한다. 읽을 수 없으면 null을 돌려주고 페이지는 "이 결과를 표시할 수 없어요"를 보인다(S3.9).
+2. **저장 결과 읽기** `src/lib/analysis/stored-result.ts`(TDD): `parseStoredResult(json: unknown): AnalysisResult | null`. zod로 검증한다. 지금은 버전이 1뿐이므로 버전 분기를 만들지 않는다. 읽을 수 없으면 null을 돌려주고 페이지는 "이 결과를 표시할 수 없어요"를 보인다(S3.9).
 3. **결과 페이지** `src/app/dashboard/analyses/[id]/page.tsx`: RLS로 조회, 없으면 `notFound()`(S3.8). 표시용 이름·분석일·삭제 버튼과 `<ResultView result={...} />`.
 4. **결과 컴포넌트** `src/components/result/`: 순서와 모양은 UI_GUIDE "결과 화면과 차트" 표를 따른다(비교 행은 제외). `ResultView`, `StatTiles`, `CategoryChart`, `TrendChart`, `RecurringTable`, `Insights`, `Exclusions`.
    - 모두 `AnalysisResult`나 그 일부만 props로 받는다. `/demo`와 랜딩이 다시 쓴다.

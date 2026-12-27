@@ -6,29 +6,28 @@
 
 - /CLAUDE.md
 - docs/ops/polar-inquiry.md
-- /docs/ARCHITECTURE.md (§4 checkout_sessions·open_checkout_session, §8 결제와 구독, §10)
+- /docs/ARCHITECTURE.md (§8 결제와 구독, §10)
 - /docs/ADR.md (ADR-010)
 - /docs/USER_FLOWS.md (S5.1, S5.4~S5.6, S5.12, S5.16)
-- src/lib/plan/, src/services/env.ts, src/services/supabase/, supabase/migrations/, tests/db/
+- src/lib/plan/, src/services/env.ts, src/services/supabase/
 
 이전 step에서 만들어진 코드를 꼼꼼히 읽고, 설계 의도를 이해한 뒤 작업하라. 문서와 다르게 구현해야 하면 임의로 바꾸지 말고 `blocked`로 멈춰라.
 
 ## 작업
 
-**먼저 확인**: `docs/ops/polar-inquiry.md`의 `상태:`가 `승인`이 아니면 바로 `blocked`로 멈춘다. 사유에 "Polar의 서비스 허용 답변이 필요함"을 적는다. Docker가 없어도 `blocked`다.
+**먼저 확인**: `docs/ops/polar-inquiry.md`의 `상태:`가 `승인`이 아니면 바로 `blocked`로 멈춘다. 사유에 "Polar의 서비스 허용 답변이 필요함"을 적는다.
 
 SDK 사용법(체크아웃 생성, external customer id, 고객 세션, 샌드박스)은 `https://polar.sh/docs`에서 확인한다. 문서에 없는 이름을 추측하지 마라.
 
-1. **마이그레이션**: `open_checkout_session` RPC(ARCHITECTURE §4). `tests/db/`에서 동시 호출이 열린 세션 하나로 모이는지, 만료 세션이 교체되는지, 사용자가 직접 호출할 수 없는지 확인한다.
-2. **`src/services/polar.ts`**(TDD, SDK 모킹)
+1. **`src/services/polar.ts`**(TDD, SDK 모킹)
    ```ts
-   export function createCheckout(input: { userId: string; email?: string }): Promise<{ id: string; url: string; expiresAt: string }>;
+   export function createCheckout(input: { userId: string; email?: string }): Promise<string>; // 체크아웃 URL
    export function createPortalUrl(userId: string): Promise<string>;
    ```
    external customer id는 Supabase 사용자 ID, success URL은 `APP_URL/dashboard?checkout=success`.
-3. **`POST /api/checkout`**: 유효 구독(결제 실패 포함)이 있으면 `ALREADY_SUBSCRIBED`(S5.5) → 열린 체크아웃 재사용(S5.4) → 새로 만들어 RPC로 저장하고 **RPC가 돌려준 URL**로 응답한다(동시 요청이 같은 URL을 받게).
-4. **`POST /api/portal`**: 구독 기록이 없으면 `NO_SUBSCRIPTION`(S5.16).
-5. Polar 오류는 `PAYMENT_UNAVAILABLE`, 환경변수 누락은 `SERVICE_UNAVAILABLE`.
+2. **`POST /api/checkout`**: 유효 구독(결제 실패 포함)이 있으면 `ALREADY_SUBSCRIBED`(S5.5), 아니면 체크아웃을 만들어 URL로 응답한다. 체크아웃을 저장하지 않는다(중복 구독은 Polar 설정이 막는다, S5.4).
+3. **`POST /api/portal`**: 구독 기록이 없으면 `NO_SUBSCRIPTION`(S5.16).
+4. Polar 오류는 `PAYMENT_UNAVAILABLE`, 환경변수 누락은 `SERVICE_UNAVAILABLE`.
 
 ## Acceptance Criteria
 
@@ -36,7 +35,6 @@ SDK 사용법(체크아웃 생성, external customer id, 고객 세션, 샌드�
 npm run lint
 npm run build
 npm run test
-npm run test:db
 ```
 
 ## 검증 절차

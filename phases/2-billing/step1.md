@@ -5,7 +5,7 @@
 먼저 아래 파일들을 읽고 프로젝트의 아키텍처와 설계 의도를 파악하라:
 
 - /CLAUDE.md
-- /docs/ARCHITECTURE.md (§4 subscriptions·webhook_events·apply_subscription_state, §8)
+- /docs/ARCHITECTURE.md (§4 subscriptions·apply_subscription_state, §8)
 - /docs/USER_FLOWS.md (S5.2, S5.3, S5.7~S5.15)
 - /docs/ADR.md (ADR-010)
 - src/services/polar.ts, src/lib/plan/subscription.ts, supabase/migrations/, tests/db/
@@ -17,10 +17,10 @@
 이벤트 이름·구독 필드·서명 검증 함수는 Polar 공식 문서로 확인한다.
 
 1. **이벤트 변환** `src/lib/plan/polar-subscription.ts`(TDD): Polar 구독 객체 → RPC 입력. external customer id가 없거나 UUID가 아니면 null. 시각은 `modified_at`, 없으면 `created_at`.
-2. **마이그레이션**: `apply_subscription_state` RPC(ARCHITECTURE §4). 순서 비교, event id 멱등, 구독 upsert, 체크아웃 상태 갱신을 트랜잭션 하나로 처리한다.
+2. **마이그레이션**: `apply_subscription_state` RPC(ARCHITECTURE §4). 시각을 비교해 같거나 새로운 상태만 upsert한다. 이벤트 ID를 저장하지 않는다.
 3. **`POST /api/webhooks/polar`**: 원문 body로 서명 검증 → 실패 403(S5.14) → 구독 이벤트만 RPC로 반영하고 커밋 후 2xx. 관련 없는 이벤트는 2xx로 무시, DB 실패는 5xx(S5.15).
-4. **`POST /api/subscription/sync`**: 로그인 사용자의 고객 상태를 Polar에서 조회해 같은 RPC에 event id 없이 반영한다(S5.3). 60초에 여러 번 눌러도 문제없게 멱등으로 둔다.
-5. **DB 테스트**: 중복·역순 이벤트(S5.13), 같은 시각의 이벤트, 갱신 시 새 주기 예산(S5.8), 해지(S5.9, S5.10), 환불 취소(S5.11), 재구독 뒤에 온 이전 구독 이벤트(S5.12), 처리 실패 후 같은 event id 재전송이 반영됨.
+4. **재확인 함수** `src/services/polar.ts`의 `syncSubscription(userId)`(TDD): Polar 고객 상태를 조회해 활성 구독이 있으면 같은 RPC로 반영한다(S5.3). API 라우트는 만들지 않고 다음 step의 대시보드가 서버에서 부른다.
+5. **DB 테스트**: 중복·역순 이벤트(S5.13), 같은 시각의 이벤트, 갱신 시 새 주기 예산(S5.8), 해지(S5.9, S5.10), 환불 취소(S5.11), 재구독 뒤에 온 이전 구독 이벤트(S5.12).
 
 ## Acceptance Criteria
 

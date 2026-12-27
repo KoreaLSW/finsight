@@ -24,7 +24,7 @@
 - CRITICAL: 모든 테이블에 RLS를 켠다. 사용자는 본인 행 조회와 본인 결과 삭제만 한다. 결과·사용량·비용·구독 쓰기는 `supabase/migrations/`의 RPC를 service role로 호출해서만 하며, 함께 바뀌어야 하는 변경은 RPC 하나(트랜잭션 하나)로 묶는다.
 - CRITICAL: Claude 호출은 `reserved` 상태의 분석 시도 안에서만 한다. 호출마다 입력 크기·max_tokens·타임아웃·재시도 상한을 지정하고, 끝나는 즉시(실패·refusal 포함) 사용량을 기록한다. 결과 저장·무료 차감·정산은 `complete_analysis` 하나로 처리한 뒤 응답한다.
 - CRITICAL: 행 수를 잘라서 읽지 말 것(SheetJS `sheetRows` 등 금지). 한도를 넘으면 오류로 끝낸다.
-- CRITICAL: Polar 웹훅은 서명 검증을 통과한 요청만 처리하고, event id로 멱등 처리하며 `coalesce(modified_at, created_at)`이 저장값보다 같거나 새로운 상태만 반영한다.
+- CRITICAL: Polar 웹훅은 서명 검증을 통과한 요청만 처리하고, `coalesce(modified_at, created_at)`이 저장값보다 같거나 새로운 상태만 반영한다(중복 이벤트는 같은 값을 다시 쓰므로 멱등).
 - 에러 코드·문구는 `src/lib/errors.ts`(USER_FLOWS §6)만 쓴다. 파일 위치는 `docs/ARCHITECTURE.md` §1을 따른다. 순수 로직은 `src/lib/`, 외부 API·DB는 `src/services/`, 타입은 `src/types/`.
 
 ## 개발 프로세스

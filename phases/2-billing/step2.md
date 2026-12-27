@@ -8,7 +8,7 @@
 - /docs/USER_FLOWS.md (§3, J5)
 - /docs/UI_GUIDE.md (버튼, 상태 배너)
 - /docs/ARCHITECTURE.md (§8 재확인, §11)
-- src/components/dashboard/, src/app/dashboard/, src/lib/plan/, src/app/api/checkout/route.ts, src/app/api/portal/route.ts, src/app/api/subscription/sync/route.ts
+- src/components/dashboard/, src/app/dashboard/, src/lib/plan/, src/app/api/checkout/route.ts, src/app/api/portal/route.ts, src/services/polar.ts
 
 이전 step에서 만들어진 코드를 꼼꼼히 읽고, 설계 의도를 이해한 뒤 작업하라. 문서와 다르게 구현해야 하면 임의로 바꾸지 말고 `blocked`로 멈춰라.
 
@@ -16,7 +16,7 @@
 
 1. **버튼** `src/components/dashboard/`(client): `SubscribeButton`(`/api/checkout` → 같은 탭 이동, 진행 중 비활성화, `ALREADY_SUBSCRIBED`면 새로고침), `ManageSubscriptionButton`(`/api/portal`).
 2. **상태별 배치**: USER_FLOWS §3 표대로 배너와 업로드 불가 자리에 버튼을 넣는다. 구독 카드 문구: "월 9,900원"(상수에서), "이용 한도 안에서 횟수 제한 없이 분석", "지난 분석과 비교", "언제든 해지".
-3. **결제 확인**(S5.2, S5.3): `?checkout=success`로 돌아오면 서버에서 한 번 재확인하고, 반영되지 않았으면 "결제 확인 중"과 3초 간격 `router.refresh()`(최대 30초), 이후 "다시 확인" 버튼(`/api/subscription/sync`). 대기·완료·시간 초과 판정은 순수 함수로 만든다(TDD, `src/lib/plan/checkout-status.ts`).
+3. **결제 확인**(S5.2, S5.3): `?checkout=success`이고 유효 구독이 없으면 서버에서 `syncSubscription`을 한 번 부르고 상태를 다시 읽는다. 그래도 없으면 "결제 확인 중"과 "다시 확인" 버튼(`router.refresh()`)을 보인다. 자동 폴링은 만들지 않는다. Polar 조회가 실패해도 대시보드는 열린다.
 4. 무료 횟수를 다 쓴 사용자의 결과 페이지에 구독 안내를 넣는다.
 
 ## Acceptance Criteria

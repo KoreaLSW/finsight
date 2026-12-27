@@ -16,7 +16,7 @@
 | 0 | file-reading | 파일·내용 검증, CSV·엑셀 읽기(UTF-8/CP949), 헤더·시트 탐지, 거래 수·구조 상한, 민감정보 제거 |
 | 1 | transaction-normalize | 금액·날짜 파싱, 입출금 부호·환불·취소·이체 의미 검증, 거래 정규화 및 제외 사유 |
 | 2 | analysis-engine | 순지출·카테고리·추이의 정합성, 정기결제 탐지·추정 구분, 인사이트 입력·출력 검증, 안내 코드 |
-| 3 | plan-rules | 요금 상수, 토큰 비용·예약액 계산, 사용자 상태 판정, 유효 구독 선택, 요청 제한 규칙 |
+| 3 | plan-rules | 요금 상수, 토큰 비용·예약액 계산, 사용자 상태 판정, 유효 구독 선택 |
 | 4 | claude-service | Claude 호출 3종(컬럼 추론·가맹점 분류·요약), 구조화 출력, 호출 상한·시간 제한, 사용량·실패 비용 기록 인터페이스 |
 | 5 | auth | Supabase 스키마·RLS·RPC 마이그레이션(예약·완료·실패·만료), `npm run test:db`, Google 로그인(인앱 브라우저 감지·외부 브라우저 안내 포함), 세션 보호, 헤더 |
 | 6 | analyses-api | 분석 파이프라인, 요청 멱등성·동시 실행 제한·비용 예약·정산, `POST /api/analyses` NDJSON 스트림, 삭제, 분석 시도 기록 |
@@ -28,8 +28,8 @@
 ## Phase 2 — billing (결제)
 | step | 이름 | 산출물 |
 |---|---|---|
-| 0 | polar-checkout | Polar 서비스, 중복 체크아웃 방지, `POST /api/checkout`, `POST /api/portal` |
-| 1 | polar-webhook | 서명 검증, 구독 ID·이벤트 기준 멱등 상태 갱신, 구독 이력, `POST /api/subscription/sync`(실패 복구), 재구독 처리 |
+| 0 | polar-checkout | Polar 서비스, `POST /api/checkout`, `POST /api/portal` |
+| 1 | polar-webhook | 서명 검증, 구독 상태 멱등 갱신, 결제 직후 재확인 함수, 재구독 처리 |
 | 2 | plan-ui | 구독하기·구독 관리 버튼, 상태별 카드, 실제 결제 통화·가격, 결제 직후 확인 |
 | 3 | compare | 지난 분석과 비교(구독자 전용): 비교 계산, 대상 선택, 결과 화면, 잠금 카드 |
 
@@ -49,7 +49,7 @@
 | step | 이름 | 산출물 |
 |---|---|---|
 | 0 | deploy-prep | Web Analytics, `.env.example` 정리, 환경·비용 상한 설정, 배포 체크리스트 `docs/ops/deploy.md` |
-| 1 | scenario-qa | 전체 시나리오 QA·누락 검사, 가설 지표·비용 감시(무료 계정 다중 생성·반복 실패) SQL `docs/ops/metrics.sql`, 배포 환경 통합 검증 및 출시 확인 |
+| 1 | scenario-qa | 전체 시나리오 QA 체크리스트, 가설 지표·비용 감시(무료 계정 다중 생성·반복 실패) SQL `docs/ops/metrics.sql`, 배포 환경 통합 검증 및 출시 확인 |
 
 완료 기준: 배포 환경에서 Google 로그인 → 파일 업로드 → 결과 → 결제·구독 확인, 최대 허용 크기·거래 수 파일, 실패 복구와 비용 상한, 개인정보·결제 안내 검증.
 

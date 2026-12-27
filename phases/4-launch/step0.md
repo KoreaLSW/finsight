@@ -19,7 +19,7 @@
    - GitHub Secrets 3개, Vercel 환경변수(Production·Preview 분리)와 Pro 전환. 무료 플랜의 상업적 이용 제한은 약관 링크로 다시 확인한다.
    - Supabase: 프로젝트, 마이그레이션, Google 공급자, Site URL·Redirect URL. Google Cloud: 동의 화면, OAuth 클라이언트.
    - Anthropic: 키, 사용 한도, `npm run measure` 실행 결과로 분류 모델·예약액·일일 상한 확정, 30일 보존 조건 확인.
-   - Polar: 문의 결과, 조직 심사, 기본 통화 KRW, 원화 9,900원, 세금 포함, 웹훅 주소와 이벤트, 샌드박스에서 운영으로 전환, 실제 청구액과 명세서 표시 확인.
+   - Polar: 문의 결과, 조직 심사, 기본 통화 KRW, 원화 9,900원, 세금 포함, "Allow multiple subscriptions" 꺼짐 확인, 웹훅 주소와 이벤트(연속 10회 실패하면 엔드포인트가 비활성화됨), 샌드박스에서 운영으로 전환, 실제 청구액과 명세서 표시 확인.
    - 출시 직전: `CONTACT_EMAIL`, 법률 검토와 `docs/ops/legal-open-items.md`, LANDING.md의 `{확인 필요}`, 카카오톡 인앱 브라우저 실기기 확인.
    - 맨 마지막: `SITE_INDEXABLE = true`로 바꾸고 배포한 뒤 응답 HTML에 noindex가 없는지 확인.
    - 되돌리기: 이전 Vercel 배포로 되돌리는 방법과 `DAILY_CLAUDE_BUDGET_KRW`를 비워 분석을 멈추는 방법.

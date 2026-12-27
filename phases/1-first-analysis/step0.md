@@ -33,7 +33,7 @@ export function makeDisplayName(source: "card" | "bank", period: { start: string
 ```
 
 - 확장자와 실제 내용(ZIP·CFB·HTML·텍스트)을 함께 확인한다. 암호 파일은 CFB의 `EncryptionInfo`·`EncryptedPackage` 스트림으로 판별한다(S2.8).
-- xlsx 압축 해제 합계는 SheetJS로 읽기 **전에** ZIP 중앙 디렉터리의 크기로 확인하고, 시트·열·셀·원시 행 상한 초과는 `UNREADABLE_FILE`(S2.9). 선언된 크기를 속인 파일도 상한을 넘겨 풀지 않게 한다.
+- xlsx 압축 해제 합계는 SheetJS로 읽기 **전에** ZIP 중앙 디렉터리의 크기로 확인하고, 시트·열·셀·원시 행 상한 초과는 `UNREADABLE_FILE`(S2.9).
 - CSV 셀은 자동 변환 없이 문자열로 둔다. 엑셀 날짜 셀은 날짜 숫자 그대로 둔다.
 - 같은 정규화 헤더의 시트는 합치고 나머지는 `ignoredSheets`로 센다(S2.5). 빈 행·반복 헤더·합계·안내 행은 세지 않는다(S2.4).
 - 1,000행은 통과, 1,001행은 `TOO_MANY_ROWS`와 정확한 건수(S2.11).

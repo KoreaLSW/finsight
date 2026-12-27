@@ -72,11 +72,11 @@
 **검증**: Phase 1 실측으로 예약 상한을 조정하고, Phase 2에서 수수료·부가세를 반영해 경제성을 다시 계산한다.
 
 ### ADR-010: Polar (Merchant of Record)
-**결정**: 결제·해지·결제수단 변경은 Polar 체크아웃과 고객 포털. 사용자 연결은 external customer id = Supabase 사용자 ID. 웹훅은 서명 검증, event id 멱등, `modified_at`(없으면 `created_at`) 순서 비교.
+**결정**: 결제·해지·결제수단 변경은 Polar 체크아웃과 고객 포털. 사용자 연결은 external customer id = Supabase 사용자 ID. 체크아웃과 웹훅 이벤트는 저장하지 않는다. 웹훅은 서명 검증 후 `modified_at`(없으면 `created_at`)이 같거나 새로운 상태만 upsert한다.
 **대안**: 국내 PG 직접 연동.
 **이유**: 사업자·세금 처리 부담 없이 구독 결제를 시작한다.
 **트레이드오프**: 수수료(Starter 5% + $0.50, 미국 외 카드 +1.5%), 정산 잔액은 USD. 이용 정책이 재무 조언·자산관리 서비스를 금지해 심사에서 거절될 수 있다. 문서상 원화 가격과 한국 카드·카카오페이·네이버페이 구독 결제는 지원한다.
-**검증**: Phase 2 시작 전에 서비스 허용 여부를 Polar에 문의해 답을 받는다(`docs/ops/polar-inquiry.md`). Phase 2에서 샌드박스로 신규·실패·갱신·해지·재구독·중복·역순 웹훅을 확인하고 원화 결제와 실제 청구액을 확인한다.
+**검증**: Phase 2 시작 전에 서비스 허용 여부를 Polar에 문의해 답을 받는다(`docs/ops/polar-inquiry.md`). Phase 2에서 샌드박스로 신규·실패·갱신·해지·재구독·중복·역순 웹훅과 이미 구독 중인 고객의 중복 결제 차단을 확인하고 원화 결제와 실제 청구액을 확인한다.
 
 ### ADR-011: 테스트 전략
 **결정**: Vitest 단위 테스트(외부 서비스 모킹, TDD, 대상 파일 옆 `*.test.ts`)와 로컬 Supabase DB 테스트(`npm run test:db`)를 나눈다. 테스트 데이터는 `tests/fixtures/`의 합성 파일만 쓴다.

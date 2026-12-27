@@ -16,7 +16,7 @@
 
 **먼저 확인**: `docker info`와 Supabase CLI(`npx supabase --version`)가 동작하지 않으면 바로 `blocked`로 멈춘다. 사유에 "Docker Desktop 실행과 Supabase CLI가 필요함"을 적는다. RLS와 트랜잭션은 실제 Postgres로만 검증할 수 있다. Supabase SSR과 Next.js `proxy` 사용법은 공식 문서로 확인한다.
 
-1. **마이그레이션** `supabase/migrations/`: ARCHITECTURE §4의 테이블·부분 unique 인덱스·외래 키·RLS 전부. `auth.users` 생성 트리거로 `user_quotas` 행을 만든다. RPC는 `record_rejected_attempt`, `reserve_analysis`, `record_claude_usage`, `complete_analysis`, `fail_analysis`, `expire_stale_attempts`, `get_my_usage`. `security definer` 함수는 `search_path`를 고정하고 `public`·`anon`·`authenticated`의 실행 권한을 회수한다(`get_my_usage`만 `authenticated` 허용).
+1. **마이그레이션** `supabase/migrations/`: ARCHITECTURE §4의 테이블·부분 unique 인덱스·외래 키·RLS 전부. `auth.users` 생성 트리거로 `user_quotas` 행을 만든다. RPC는 `reserve_analysis`, `record_claude_usage`, `complete_analysis`, `fail_analysis`, `expire_stale_attempts`, `get_my_usage`. `security definer` 함수는 `search_path`를 고정하고 `public`·`anon`·`authenticated`의 실행 권한을 회수한다(`get_my_usage`만 `authenticated` 허용).
 2. **DB 테스트** `tests/db/`와 `npm run test:db`(별도 Vitest 설정): 다른 사용자 행 조회·삭제 거부, 사용자의 직접 insert·update와 RPC 호출 거부, 동시 예약 중 하나만 성공(S2.23), 같은 요청 ID(S2.24), 요청 제한(S2.27), 일일 상한 동시 도달(S2.28), 예산 부족(S2.30), 완료 중 실패 시 전체 롤백, lease 만료 정산, 결과 삭제 뒤에도 사용액 유지, 무료 횟수가 3을 넘지 않음, 탈퇴 시 연쇄 삭제와 기록 보존(S6.1).
 3. **클라이언트** `src/services/supabase/server.ts`(쿠키 세션, `getUser`), `admin.ts`(service role).
 4. **순수 함수** `src/lib/auth/`(TDD): `safeNextPath(raw)`(`/`로 시작하고 `//`·`/\`·제어 문자가 없는 내부 경로만, S1.10), `detectInAppBrowser(userAgent)`(S1.7). 필요하면 ARCHITECTURE §1에 폴더 한 줄을 더한다.
@@ -50,5 +50,5 @@ npm run test:db
 
 - 브라우저용 Supabase 클라이언트를 만들지 마라. 이유: 모든 접근은 서버에서 한다(ARCHITECTURE §1).
 - 원격 Supabase에 연결하거나 마이그레이션을 적용하지 마라. 이유: 사람이 한다.
-- 구독·체크아웃 RPC를 만들지 마라. 이유: Phase 2의 범위다. 테이블만 만든다.
+- 구독 RPC를 만들지 마라. 이유: Phase 2의 범위다. `subscriptions` 테이블만 만든다.
 - 기존 테스트를 깨뜨리지 마라.
