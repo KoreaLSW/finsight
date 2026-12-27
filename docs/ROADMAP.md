@@ -1,11 +1,11 @@
 # 구현 로드맵
 
-5개 Phase, 19개 step 초안. 각 step의 범위·입출력·의존성·시나리오별 테스트·완료 기준은 `phases/<phase>/stepN.md`에 구체화한다(작성 규칙은 `.claude/commands/harness.md`). 단계별 검증 결과에 따라 다음 단계의 작업을 확정한다. 실행 중인 step은 자기 step 파일의 범위만 구현한다.
+5개 Phase, 20개 step. 각 step의 범위·입출력·의존성·시나리오별 테스트·완료 기준은 `phases/<phase>/stepN.md`에 구체화한다(작성 규칙은 `.claude/commands/harness.md`). 단계별 검증 결과에 따라 다음 단계의 작업을 확정한다. 실행 중인 step은 자기 step 파일의 범위만 구현한다.
 
 ## Phase 0 — foundation (기반)
 | step | 이름 | 산출물 |
 |---|---|---|
-| 0 | project-setup | Next.js·TypeScript·Tailwind·Vitest 설정, 테마 전환, 루트 레이아웃, 404·500 페이지, 포맷 함수, 실행 하네스 점검 |
+| 0 | project-setup | Next.js·TypeScript·Tailwind·Vitest 설정, 테마 전환, 루트 레이아웃, 404·500 페이지, 포맷 함수, noindex, 실행 하네스 점검 |
 | 1 | domain-fixtures | 핵심 타입, 에러 코드, 사이트 상수(`CONTACT_EMAIL`), SheetJS, 합성 테스트 파일(환불·입출금 부호·개인정보·대용량 경계 사례 포함) |
 
 완료 기준: lint·build·test 실행, API 키 없는 build 성공과 GitHub Actions를 통한 첫 Vercel 배포, 파일 한도와 배포 환경 제약 확인, 하네스 오류 복구·재실행 검증.
@@ -31,13 +31,15 @@
 | 0 | polar-checkout | Polar 서비스, 중복 체크아웃 방지, `POST /api/checkout`, `POST /api/portal` |
 | 1 | polar-webhook | 서명 검증, 구독 ID·이벤트 기준 멱등 상태 갱신, 구독 이력, `POST /api/subscription/sync`(실패 복구), 재구독 처리 |
 | 2 | plan-ui | 구독하기·구독 관리 버튼, 상태별 카드, 실제 결제 통화·가격, 결제 직후 확인 |
+| 3 | compare | 지난 분석과 비교(구독자 전용): 비교 계산, 대상 선택, 결과 화면, 잠금 카드 |
 
+시작 조건: Polar가 이 서비스를 허용한다는 답변(`docs/ops/polar-inquiry.md`의 상태가 `승인`).
 완료 기준: Polar 샌드박스에서 신규 결제·취소·실패·갱신·재구독·중복 및 순서가 바뀐 웹훅 확인, 국내 사용자 결제 가능 여부와 수수료·부가세·구독 경제성 검증.
 
 ## Phase 3 — acquisition (유입)
 | step | 이름 | 산출물 |
 |---|---|---|
-| 0 | demo-guide | 합성 데이터 샘플 결과 `/demo`, 내역 받는 법 `/guide` |
+| 0 | demo-guide | 합성 데이터 샘플 결과와 지난 분석 비교 `/demo`, 내역 받는 법 `/guide` |
 | 1 | landing | 랜딩 페이지(`docs/LANDING.md`)와 로그인 CTA 이벤트, 검증된 가격·지원 범위·분석 제한·개인정보 안내 |
 | 2 | legal | 이용약관 `/terms`, 개인정보처리방침 `/privacy` 초안, 문의·해지·삭제 및 외부 데이터 처리 안내 |
 
@@ -63,8 +65,8 @@ python scripts/execute.py 0-foundation
 
 ## 사람이 해야 할 일
 최종 순서와 공식 문서 링크는 Phase 4에서 `docs/ops/deploy.md`로 정리한다.
-- **Phase 0** — 개발 환경·Git·Claude Code 실행 환경, Vercel 함수 요청 크기·실행 시간 제약 확인, 배포용 GitHub Secrets(`VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`) 등록.
+- **Phase 0** — 개발 환경·Git·Claude Code 실행 환경, Vercel 함수 요청 크기·실행 시간 제약 확인, 배포용 GitHub Secrets(`VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`) 등록. Polar에 서비스 허용 여부 문의 발송(`docs/ops/polar-inquiry.md`).
 - **Phase 1** — 개인정보를 제거한 카드사·은행 파일 구조 확보, Docker Desktop·Supabase CLI 설치(로컬 DB 테스트), Supabase 테스트 프로젝트·Google OAuth 설정, Anthropic API 키 발급과 합성 파일 비용·시간 실측.
-- **Phase 2** — Polar 샌드박스 상품·웹훅 설정, 원화 가격·부가세 포함 표기·국내 카드 결제 지원 확인, 수수료·중복 결제·구독 갱신 검증.
+- **Phase 2** — Polar 샌드박스 상품·웹훅 설정, 원화 가격·부가세 포함 설정, 한국 카드·카카오페이·네이버페이 구독 결제와 실제 청구액 확인, 수수료·중복 결제·구독 갱신 검증.
 - **Phase 3** — 문의 이메일 확정, 약관·개인정보처리방침 법률 검토(국외 이전·동의·환불·탈퇴·보존 기간 포함), 안내 문구 확정.
-- **Phase 4** — Vercel Pro 전환, 운영 Supabase·Google·Anthropic·Polar·Vercel 설정, 도메인과 환경변수(Production·Preview), Supabase 리다이렉트 URL, Polar 웹훅 URL, 마이그레이션, 비용 상한, Web Analytics, 카카오톡 인앱 브라우저 실기기 확인, 배포 환경 전체 시나리오 확인.
+- **Phase 4** — Vercel Pro 전환, 출시 시점에 `SITE_INDEXABLE`을 `true`로 변경, 운영 Supabase·Google·Anthropic·Polar·Vercel 설정, 도메인과 환경변수(Production·Preview), Supabase 리다이렉트 URL, Polar 웹훅 URL, 마이그레이션, 비용 상한, Web Analytics, 카카오톡 인앱 브라우저 실기기 확인, 배포 환경 전체 시나리오 확인.

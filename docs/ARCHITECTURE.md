@@ -26,8 +26,8 @@ src/
 │   ├── file/            # 형식·크기 검증, 디코딩(UTF-8/CP949), SheetJS 읽기, 시트·헤더 탐지, 행 수·구조 상한
 │   ├── privacy/         # 헤더 정제, 샘플 값 형태 치환, 열 통계, 가맹점명 정제·전송 제외 판정, 표시용 이름
 │   ├── normalize/       # 컬럼 매핑 검증, 금액·날짜 파싱, 부호·취소·이체 해석, 제외 사유, 값 사전
-│   ├── analysis/        # 집계, 비율, 추이, 정기결제 탐지, 안내 코드, 인사이트 입력 생성·출력 검증
-│   ├── plan/            # 요금 상수, 비용(µUSD) 계산, 예약액 계산, 사용자 상태 판정, 유효 구독 선택
+│   ├── analysis/        # 집계, 비율, 추이, 정기결제 탐지, 안내 코드, 인사이트 입력 생성·출력 검증, 지난 분석 비교
+│   ├── plan/            # 요금 상수, 비용(µUSD) 계산, 예약액 계산, 사용자 상태 판정, 유효 구독 선택, 비교 이용 가능 판정
 │   ├── demo/            # /demo용 합성 거래 → lib/analysis로 계산한 AnalysisResult
 │   ├── errors.ts        # 에러 코드·HTTP·문구(USER_FLOWS §6 그대로)
 │   ├── format.ts        # 원화·날짜(Asia/Seoul) 포맷
@@ -101,6 +101,17 @@ export interface AnalysisResult {
   insights: { summary: string; tips: string[] };                   // 숫자 없는 문장
 }
 
+/** 지난 분석 비교. 저장하지 않고 화면을 그릴 때 계산한다. base = 더 이른 분석 */
+export interface AnalysisComparison {
+  basis: "total" | "daily_average";
+  base: { period: { start: string; end: string }; days: number };
+  current: { period: { start: string; end: string }; days: number };
+  net: { base: number; current: number; delta: number };           // 원 정수. basis 기준 값
+  categories: { category: Category; base: number; current: number; delta: number }[]; // 9개, |delta| 내림차순
+  recurring: { appeared: AnalysisResult["recurring"]; disappeared: AnalysisResult["recurring"] };
+  notices: ("DAILY_AVERAGE" | "SHORT_PERIOD_RECURRING" | "DIFFERENT_SOURCE")[];
+}
+
 export type StreamEvent =
   | { type: "stage"; stage: "mapping" | "classifying" | "summarizing" }
   | { type: "done"; id: string }
@@ -133,6 +144,7 @@ export type StreamEvent =
 | `fail_analysis(attempt_id, user_id, code)` | settled = `claude_usage` 합, `failed` |
 | `expire_stale_attempts(user_id)` | lease가 지난 `reserved` → `expired`, error_code `AI_UNAVAILABLE`, settled = max(예약액, 장부 합)(보수적 정산) |
 | `apply_subscription_state(event_id, subscription)` | event_id가 있으면(웹훅) `webhook_events` 삽입, 이미 처리했으면 종료. event_id가 null이면(재확인) 이 단계를 건너뜀 → `coalesce(modified_at, created_at)`이 저장된 `polar_modified_at`보다 같거나 새로울 때만 구독 upsert → 체크아웃 상태 갱신 → processed_at |
+| `open_checkout_session(user_id, polar_checkout_id, url, expires_at)` | 사용자별 advisory lock → 만료된 `open`을 `expired`로 → 이미 `open`이 있으면 그 URL 반환, 없으면 삽입 후 새 URL 반환 |
 | `get_my_usage()` | `auth.uid()` 기준 free_used, 유효 구독, 이번 주기 사용액·한도 반환. `authenticated` 실행 가능 |
 
 - "이번 주기 사용액" = plan_kind `subscription`이고 period_start가 현재 주기와 같은 시도의 `coalesce(settled, reserved)` 합. 결과를 삭제해도 시도와 장부는 남으므로 한도에 계속 포함된다.
@@ -189,7 +201,7 @@ export type StreamEvent =
 | summarize | 카테고리 순액·비율, 추이, 정기결제 건수·합계, 안내 코드 | `{summary, tips[≤3]}` | 요청 8KiB, max_tokens 1,500, 60초, 재시도 1 |
 
 - "요청" 상한은 시스템 프롬프트·JSON 스키마·메시지를 합친 UTF-8 바이트다. columns 요청이 넘치면 샘플 행을 5→3→1로 줄이고, 그래도 넘치면 `UNREADABLE_FILE`. classify는 이름 길이 제한 덕분에 100개가 항상 들어간다(테스트로 고정).
-- 모델·effort는 호출별 상수(초기값 `claude-opus-5-5`). Opus 5.5는 adaptive thinking이 항상 켜져 있고 생각 토큰도 출력으로 과금되며 `max_tokens`에 포함된다. 프롬프트 캐싱은 쓰지 않는다(예약 상한을 단순하게 유지).
+- 모델·effort는 호출별 상수(초기값 `claude-opus-5-6`). Opus 5.6은 adaptive thinking이 항상 켜져 있고 생각 토큰도 출력으로 과금되며 `max_tokens`에 포함된다. 프롬프트 캐싱은 쓰지 않는다(예약 상한을 단순하게 유지). Opus 5.6은 30일 데이터 보존이 필수인 모델이다.
 - **비용**: 단가표(USD/MTok = µUSD/토큰, `lib/plan/pricing.ts`) × 사용량을 합해 µUSD로 올림. 응답을 못 받아 사용량을 모르면 그 호출의 최대 비용을 `estimated = true`로 기록한다.
 - **예약액** = Σ 호출별 ((요청 바이트 상한 + 형식 오버헤드) × 입력 단가 + max_tokens × 출력 단가) × (1 + 재시도 횟수). 토큰 수는 UTF-8 바이트 수를 넘지 않으므로 바이트를 토큰 상한으로 쓴다. 형식 오버헤드는 구조화 출력이 덧붙이는 시스템 프롬프트 몫으로 초기 2,000토큰이며 Phase 1 실측값보다 크게 둔다. 정산액이 예약액을 넘으면 `COST_OVER_RESERVATION` 로그를 남긴다(테스트에서는 실패로 본다).
 - **분류 배치 수** = ceil(N / 100). N = 텍스트 열(숫자·날짜 비율 50% 미만) 중 고유값이 가장 많은 열의 고유값 수(데이터 행 수 이하). 가맹점 열은 텍스트 열이어야 하므로(§6 매핑 검증) 실제 보낼 가맹점 수는 N을 넘지 않는다.
@@ -200,6 +212,7 @@ export type StreamEvent =
 
 ## 8. 결제와 구독 (`services/polar.ts`)
 - **체크아웃**: 세션 확인 → 유효 구독이 있으면 409 → 열린 `checkout_sessions`가 있고 만료 전이면 그 URL → 없으면 Polar 체크아웃 생성(`POLAR_PRODUCT_ID`, external customer id = Supabase 사용자 ID, success URL = `APP_URL/dashboard?checkout=success`) 후 저장.
+- **상품 설정**: Polar 조직 기본 통화를 KRW로 두고 상품에 원화 가격 9,900원만 등록한다(고객 위치의 통화가 상품에 없으면 기본 통화로 청구된다). 세금은 상품에서 `inclusive`로 지정한다.
 - **포털**: external customer id로 고객 세션을 만들어 포털 URL로 이동. 구독 기록이 없으면 `NO_SUBSCRIPTION`.
 - **웹훅**: 원문 body로 서명 검증(Polar SDK, Standard Webhooks) → 실패 403. 구독 이벤트는 `apply_subscription_state(event_id, subscription)`로 반영하고 커밋 후 2xx. DB 실패는 5xx(Polar 재전송). 사용자 연결은 구독의 external customer id.
 - **재확인**: `POST /api/subscription/sync`와 `?checkout=success` 진입 시 Polar 고객 상태(external id 기준)를 조회해 `apply_subscription_state(null, subscription)`으로 반영한다. 웹훅 누락 복구에도 쓴다.
@@ -230,6 +243,8 @@ export type StreamEvent =
 - 결과 화면 컴포넌트는 `AnalysisResult`만 props로 받는다. 결과 페이지, `/demo`, 랜딩 미리보기가 같은 컴포넌트를 쓴다.
 - 조회는 서버 컴포넌트에서 `services/supabase/server.ts`(RLS)로 직접 한다. 조회용 GET API는 만들지 않는다.
 - API 라우트는 얇게: 입력 검증 → lib·services 호출 → 응답. 에러 응답은 `{ error: { code, message } }`이고 `lib/errors.ts`만 쓴다.
+- **지난 분석 비교**(PRD F8, S3.10~S3.16): 결과 페이지가 RLS로 본인 분석의 id·생성 시각·표시용 이름·종류·기간만 조회해 후보를 만들고, 고른 분석 하나의 `result`를 더 읽어 `lib/analysis`로 비교를 계산한다. 대상은 쿼리 `?compare=<id>`로 바꾼다. 이용 가능 여부는 서버에서 판정하며, 잠긴 상태면 비교를 계산하지도 클라이언트로 보내지도 않는다. DB 변경·새 API·Claude 호출은 없다.
+- **검색 노출**: `lib/site.ts`의 `SITE_INDEXABLE`(초기 `false`)이 false면 루트 metadata에 `robots: { index: false, follow: false }`를 넣는다. 출시할 때 사람이 `true`로 바꾼다. noindex는 접근 제한이 아니므로 주소를 아는 사람은 볼 수 있다.
 - 클라이언트 상태는 useState, 서버 상태 갱신은 `router.refresh()`. 전역 상태 라이브러리는 쓰지 않는다.
 - 결제 직후 구독이 아직 반영되지 않았으면 3초 간격 `router.refresh()`를 최대 30초 반복하고 "다시 확인" 버튼을 보인다.
 

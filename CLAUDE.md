@@ -11,7 +11,7 @@
 - Tailwind CSS, next-themes, Recharts, lucide-react
 - SheetJS (공식 CDN tarball, 버전 고정. npm `xlsx` 금지)
 - Supabase (Postgres + Auth: Google), `@supabase/ssr`, Supabase CLI(로컬 DB 테스트)
-- Claude API (`@anthropic-ai/sdk`, 초기 모델 `claude-opus-5-5`), zod(구조화 출력)
+- Claude API (`@anthropic-ai/sdk`, 초기 모델 `claude-opus-5-6`), zod(구조화 출력)
 - Polar (`@polar-sh/sdk`, Merchant of Record)
 - Vitest, Vercel(`@vercel/analytics`, `@vercel/functions`), GitHub Actions + Vercel CLI 배포
 

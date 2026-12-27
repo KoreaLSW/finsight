@@ -9,7 +9,7 @@
 ---
 
 ### ADR-001: Next.js App Router + Vercel, GitHub Actions 배포
-**결정**: Next.js(App Router, TypeScript strict)를 Vercel에 배포한다. 배포는 GitHub Actions + Vercel CLI이며 외부 서비스가 mock인 Phase 0부터 배포한다. 유료 출시 전 Vercel Pro로 전환한다.
+**결정**: Next.js(App Router, TypeScript strict)를 Vercel에 배포한다. 배포는 GitHub Actions + Vercel CLI이며 외부 서비스가 mock인 Phase 0부터 배포하되 출시 전까지 noindex로 검색 노출을 막는다. 유료 출시 전 Vercel Pro로 전환한다.
 **대안**: Vercel Git 연동 자동 배포, 다른 호스팅.
 **이유**: 서버 컴포넌트·API 라우트·스트리밍 응답을 한 프로젝트에서 처리한다. CLI 배포는 배포 조건(시크릿·package.json 존재)을 워크플로에서 통제한다.
 **트레이드오프**: 함수 실행 시간(300초)과 요청 본문(4.5MB)에 묶인다. Hobby는 이용약관상 비상업 용도만 허용되고 Web Analytics 커스텀 이벤트도 Pro 이상이라 출시 시 고정비가 생긴다.
@@ -22,18 +22,18 @@
 **트레이드오프**: 핵심 로직 일부가 SQL에 있어 단위 테스트가 아니라 로컬 DB 테스트(`npm run test:db`)로 검증해야 한다.
 **검증**: 다른 사용자 행 접근 거부, 동시 예약 중 하나만 성공, 트랜잭션 중간 실패 시 전체 롤백을 `tests/db/`에서 확인한다.
 
-### ADR-003: Claude API `claude-opus-5-5`, 구조화 출력
-**결정**: 컬럼 추론·가맹점 분류·요약 3종에 Claude를 쓰고 `output_config.format`(zod)으로 응답 형식을 강제한다. 초기 모델은 Opus 5.5($4/$20 per MTok).
-**대안**: 규칙 기반 매핑·사전 분류만 사용, 더 싼 모델(Sonnet 5.5 $2/$10, Haiku 5.5).
+### ADR-003: Claude API `claude-opus-5-6`, 구조화 출력
+**결정**: 컬럼 추론·가맹점 분류·요약 3종에 Claude를 쓰고 `output_config.format`(zod)으로 응답 형식을 강제한다. 초기 모델은 Opus 5.6($4/$20 per MTok).
+**대안**: 규칙 기반 매핑·사전 분류만 사용, Opus 4.8($5/$25, 레거시), Opus 5.5(같은 단가, 30일 보존 필수 아님), 더 싼 모델(Sonnet 5.6 $2/$10, Haiku 5.5).
 **이유**: 기관마다 다른 헤더·가맹점명을 규칙만으로 다루기 어렵다. 구조화 출력으로 파싱 실패를 줄인다.
-**트레이드오프**: 호출 비용과 지연이 크다. adaptive thinking을 끌 수 없어 생각 토큰도 출력으로 과금된다.
+**트레이드오프**: 호출 비용과 지연이 크다. adaptive thinking을 끌 수 없어 생각 토큰도 출력으로 과금된다. Opus 5.6은 입력·출력의 30일 보존이 필수라 개인정보처리방침에 적어야 한다.
 **검증**: Phase 1에서 합성 파일로 호출별 비용·시간·분류 품질을 실측하고, 단순한 호출(분류)은 더 싼 모델과 비교해 호출별 모델·effort·상한을 확정한다.
 
 ### ADR-004: 원본 비저장, 메모리 처리
 **결정**: 원본 파일과 개별 거래는 요청 처리 중 메모리에서만 쓰고 버린다. 저장하는 것은 집계 결과·요약·정기결제 가맹점명·생성한 표시용 이름이다.
 **대안**: 원본을 스토리지에 두고 재분석 허용.
 **이유**: 금융 데이터 유출 위험과 개인정보 처리 범위를 최소화하고, 이를 랜딩에서 약속할 수 있다.
-**트레이드오프**: 재분석·카테고리 수정·지난 분석 비교가 불가능하다(MVP 제외 범위).
+**트레이드오프**: 재분석·카테고리 수정이 불가능하다(MVP 제외 범위). 지난 분석 비교는 저장된 집계값으로만 하므로 거래 단위 비교는 할 수 없다(ADR-014).
 **검증**: 로그·에러·DB·테스트 스냅샷에 셀 값이 남지 않는지 테스트하고, 출시 전 데이터 흐름을 점검한다.
 
 ### ADR-005: 파싱은 코드, 의미 판단의 최종 책임도 코드
@@ -75,8 +75,8 @@
 **결정**: 결제·해지·결제수단 변경은 Polar 체크아웃과 고객 포털. 사용자 연결은 external customer id = Supabase 사용자 ID. 웹훅은 서명 검증, event id 멱등, `modified_at`(없으면 `created_at`) 순서 비교.
 **대안**: 국내 PG 직접 연동.
 **이유**: 사업자·세금 처리 부담 없이 구독 결제를 시작한다.
-**트레이드오프**: 해외 결제 수수료(미국 외 카드 +1.5%), 원화·부가세 표기 제약 가능성, 해외 결제 표시.
-**검증**: Phase 2에서 샌드박스로 신규·실패·갱신·해지·재구독·중복·역순 웹훅을 확인하고 원화 결제와 실제 청구액을 확인한다.
+**트레이드오프**: 수수료(Starter 5% + $0.50, 미국 외 카드 +1.5%), 정산 잔액은 USD. 이용 정책이 재무 조언·자산관리 서비스를 금지해 심사에서 거절될 수 있다. 문서상 원화 가격과 한국 카드·카카오페이·네이버페이 구독 결제는 지원한다.
+**검증**: Phase 2 시작 전에 서비스 허용 여부를 Polar에 문의해 답을 받는다(`docs/ops/polar-inquiry.md`). Phase 2에서 샌드박스로 신규·실패·갱신·해지·재구독·중복·역순 웹훅을 확인하고 원화 결제와 실제 청구액을 확인한다.
 
 ### ADR-011: 테스트 전략
 **결정**: Vitest 단위 테스트(외부 서비스 모킹, TDD, 대상 파일 옆 `*.test.ts`)와 로컬 Supabase DB 테스트(`npm run test:db`)를 나눈다. 테스트 데이터는 `tests/fixtures/`의 합성 파일만 쓴다.
@@ -99,12 +99,19 @@
 **트레이드오프**: 커스텀 이벤트는 Pro 이상. 방문자 식별이 일 단위라 장기 코호트는 서버 기록으로만 본다.
 **검증**: Phase 4에서 이벤트 수집과 지표 쿼리를 배포 환경에서 확인한다.
 
+### ADR-014: 구독 가치 — 지난 분석과 비교
+**결정**: 구독자 전용 기능으로 지난 분석과의 비교를 둔다. 저장된 `AnalysisResult` 두 개를 코드가 비교하며 Claude를 쓰지 않는다. 비교 대상은 사용자가 고른다.
+**대안**: AI 요약을 구독자 전용으로 전환, 여러 카드 파일 합산, 횟수만 차등.
+**이유**: 매달 다시 올 이유가 되고(H8), 원본 비저장 원칙을 지키며 추가 비용이 없다. AI 요약을 잠그면 무료 사용자가 핵심 가치를 보지 못한다.
+**트레이드오프**: 저장한 분석이 어느 카드의 것인지 모르므로 사용자가 다른 카드끼리 비교할 수 있다. 한 달짜리 파일끼리는 정기결제 변화를 일부만 보여 준다.
+**검증**: 기간 길이 차이(3일·4일), 60일·28일 경계, 종류가 다른 분석, 잠긴 상태에서 데이터가 전달되지 않음을 테스트한다.
+
 ---
 
 ## 참고 문서
 - [Vercel Functions 제한](https://vercel.com/docs/functions/limitations) (요청 본문·실행 시간)
 - [Vercel 이용약관](https://vercel.com/legal/terms) (Hobby는 개인·비상업 용도만)
 - [Vercel Web Analytics](https://vercel.com/docs/analytics), [커스텀 이벤트](https://vercel.com/docs/analytics/custom-events) (Pro·Enterprise 전용)
-- [Claude Opus 5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview) (모델 ID·단가), [구조화 출력](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- [Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) (모델 ID·단가), [모델별 데이터 보존 요건](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements), [구조화 출력](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Anthropic API 데이터 보존](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (출시 전 재확인)
-- [Polar 요금](https://polar.sh/resources/pricing), [Polar 수수료](https://polar.sh/docs/merchant-of-record/fees) (미국 외 카드 +1.5%, 세금 포함 결제액 기준)
+- [Polar 요금](https://polar.sh/resources/pricing), [Polar 수수료](https://polar.sh/docs/merchant-of-record/fees) (미국 외 카드 +1.5%, 세금 포함 결제액 기준), [결제수단](https://polar.sh/docs/features/checkout/payment-methods), [이용 정책](https://polar.sh/docs/merchant-of-record/acceptable-use), [세금 포함 가격](https://polar.sh/docs/features/tax-inclusive-pricing)
