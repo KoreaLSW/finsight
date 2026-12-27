@@ -22,7 +22,7 @@
 - CRITICAL: Claude에는 3가지만 보낸다. (1) 컬럼 추론: 정제한 헤더 + 값을 형태로 치환한 샘플 최대 5행 + 열 통계 (2) 분류: 정제한 고유 가맹점명. 송금·이체·개인 이름 의심 값은 보내지 않고 기타 (3) 요약: 코드가 계산한 집계값. 업로드 값은 JSON 데이터로 감싸고 지시로 쓰지 않는다. 규칙 상세는 `docs/ARCHITECTURE.md` §6.
 - CRITICAL: 화면의 모든 숫자는 `src/lib/`가 계산한다. Claude 출력의 숫자를 표시하지 말고, 요약·제안에서 숫자가 든 문장은 버린다.
 - CRITICAL: 모든 테이블에 RLS를 켠다. 사용자는 본인 행 조회와 본인 결과 삭제만 한다. 결과·사용량·비용·구독 쓰기는 `supabase/migrations/`의 RPC를 service role로 호출해서만 하며, 함께 바뀌어야 하는 변경은 RPC 하나(트랜잭션 하나)로 묶는다.
-- CRITICAL: Claude 호출은 `reserved` 상태의 분석 시도 안에서만 한다. 호출마다 입력 크기·max_tokens·타임아웃·재시도 상한을 지정하고, 끝나는 즉시(실패·refusal 포함) 사용량을 기록한다. 결과 저장·무료 차감·정산은 `complete_analysis` 하나로 처리한 뒤 응답한다.
+- CRITICAL: Claude 호출은 `running` 상태의 분석 시도 안에서만 한다. 호출마다 입력 크기·max_tokens·타임아웃·재시도 상한을 지정하고, 끝나는 즉시(실패·refusal 포함) 사용량을 기록한다. 결과 저장·무료 차감은 `complete_analysis` 하나로 처리한 뒤 응답한다.
 - CRITICAL: 행 수를 잘라서 읽지 말 것(SheetJS `sheetRows` 등 금지). 한도를 넘으면 오류로 끝낸다.
 - CRITICAL: Polar 웹훅은 서명 검증을 통과한 요청만 처리하고, `coalesce(modified_at, created_at)`이 저장값보다 같거나 새로운 상태만 반영한다(중복 이벤트는 같은 값을 다시 쓰므로 멱등).
 - 에러 코드·문구는 `src/lib/errors.ts`(USER_FLOWS §6)만 쓴다. 파일 위치는 `docs/ARCHITECTURE.md` §1을 따른다. 순수 로직은 `src/lib/`, 외부 API·DB는 `src/services/`, 타입은 `src/types/`.

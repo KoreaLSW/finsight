@@ -33,7 +33,7 @@
    ```
 
 - 모델 상수는 호출별로 두고 모두 `claude-opus-5-6`으로 시작한다. effort는 columns·classify `low`, summarize `medium`. `thinking`·`temperature`·`tool_choice` 강제·프리필은 보내지 않는다(400 오류).
-- SDK 자동 재시도를 끄고 ARCHITECTURE §7의 재시도 1회를 직접 구현한다. 그래야 모든 호출이 장부에 남고 예약액 계산과 맞는다. 재시도도 다른 `callSeq`로 기록한다.
+- SDK 자동 재시도를 끄고 ARCHITECTURE §7의 재시도 1회를 직접 구현한다. 그래야 모든 호출이 장부에 남는다. 재시도도 다른 `callSeq`로 기록한다.
 - 호출이 끝날 때마다 성공·실패와 관계없이 `ctx.record`를 기다린 뒤 다음으로 간다. 응답을 못 받으면 최대 비용을 `estimated: true`로 기록한다. 기록이 실패하면 추가 호출 없이 실패로 끝낸다.
 - 타임아웃은 표의 값과 `deadline`까지 남은 시간 중 작은 값. 재시도 후에도 실패하면 `AI_UNAVAILABLE`.
 - 요청 바이트 상한, 100개 배치, 동시 3배치, 누락 id는 기타, 알 수 없는 id는 무시.

@@ -14,7 +14,7 @@
 
 ## 작업
 
-1. **파이프라인** `src/services/analysis-pipeline.ts`(TDD, 의존성 주입): ARCHITECTURE §5의 7~11단계.
+1. **파이프라인** `src/services/analysis-pipeline.ts`(TDD, 의존성 주입): ARCHITECTURE §5의 6~10단계.
    ```ts
    export function runPipeline(table: ParsedTable, deps: { claude: ClaudeCalls; record: CallContext["record"]; now: () => Date; deadline: number;
      onStage: (s: "mapping" | "classifying" | "summarizing") => void }): Promise<{ displayName: string; result: AnalysisResult }>;
@@ -25,7 +25,7 @@
    - 예상하지 못한 예외는 `AI_UNAVAILABLE`로 바꾸고 원래 메시지를 로그에 남기지 않는다. 로그는 요청 ID·코드·건수만.
    - `DAILY_CLAUDE_BUDGET_KRW`가 없으면 분석을 받지 않는다(S2.31).
 4. **`DELETE /api/analyses/[id]`**: 없거나 남의 결과면 똑같이 `NOT_FOUND`, 성공 204(S4.2).
-5. **실측 스크립트** `scripts/measure-claude.ts`와 `npm run measure`(`tsx --conditions=react-server`): 사람이 API 키를 넣고 실행하면 `card-utf8.csv`, `bank-cp949.csv`, `rows-1000.csv`로 파이프라인을 돌려 호출별 토큰·비용·시간과 예약액 대비 비율을 `docs/ops/claude-measurements.md`에 쓴다. `--classify-model`로 분류 모델을 바꿔 비교하고 단가표에 없는 모델은 거절한다. DB는 쓰지 않는다. **이 step에서는 실행하지 말고** 테스트에서 가짜 클라이언트로만 확인한다.
+5. **실측 스크립트** `scripts/measure-claude.ts`와 `npm run measure`(`tsx --conditions=react-server`): 사람이 API 키를 넣고 실행하면 `card-utf8.csv`, `bank-cp949.csv`, `rows-1000.csv`로 파이프라인을 돌려 호출별 토큰·비용·시간과 분석당 총비용을 `docs/ops/claude-measurements.md`에 쓴다. `--classify-model`로 분류 모델을 바꿔 비교하고 단가표에 없는 모델은 거절한다. DB는 쓰지 않는다. **이 step에서는 실행하지 말고** 테스트에서 가짜 클라이언트로만 확인한다.
 6. **테스트**: J2 시나리오 ID별로 상태 코드·이벤트 순서·RPC 호출 여부. 특히 사전 검사 실패 시 Claude 미호출, 실패 시 저장·차감 없음, 요청 ID 재전송(S2.24), 완료 RPC 실패 시 `done`을 보내지 않음.
 
 ## Acceptance Criteria
@@ -51,7 +51,7 @@ npm run test:db
 
 ## 금지사항
 
-- 결과 저장·차감·정산을 여러 호출로 나누지 마라. 이유: `complete_analysis` 트랜잭션 하나로만 한다.
+- 결과 저장·차감을 여러 호출로 나누지 마라. 이유: `complete_analysis` 트랜잭션 하나로만 한다.
 - 원본·행·거래를 DB·로그에 남기지 마라. 이유: CLAUDE.md CRITICAL.
 - 조회용 GET API를 만들지 마라. 이유: 서버 컴포넌트가 직접 조회한다.
 - 기존 테스트를 깨뜨리지 마라.

@@ -25,7 +25,6 @@ export function readTable(name: string, bytes: Uint8Array): ParsedTable;
 // src/lib/privacy/mapping-input.ts
 export interface ColumnStats { nonEmpty: number; numeric: number; date: number; hasNegative: boolean; unique: number }
 export function buildMappingInput(table: ParsedTable): { header: string[]; samples: string[][]; stats: ColumnStats[] };
-export function countTextColumnUniques(table: ParsedTable): number;            // §7의 N
 // src/lib/privacy/merchant.ts
 export function cleanMerchant(raw: string): string;                            // 숫자열·이메일·전화 제거, 60바이트 절단
 // src/lib/privacy/display-name.ts

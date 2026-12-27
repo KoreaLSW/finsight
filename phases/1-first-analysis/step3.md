@@ -6,7 +6,7 @@
 
 - /CLAUDE.md
 - /docs/USER_FLOWS.md (§3 사용자 상태, S2.27~S2.30, S5.7~S5.12, S5.17)
-- /docs/ARCHITECTURE.md (§7 비용·예약액·한도·요청 제한, §8 유효 구독 선택)
+- /docs/ARCHITECTURE.md (§7 비용·한도·요청 제한, §8 유효 구독 선택)
 - /docs/ADR.md (ADR-009)
 - src/lib/errors.ts, src/lib/format.ts
 
@@ -21,8 +21,7 @@
 // pricing.ts
 export const PRICES: Record<string, { input: number; output: number }>;      // µUSD/토큰. claude-opus-5-6 = 4 / 20
 export function costMicroUsd(model: string, usage: { inputTokens: number; outputTokens: number }): number; // 올림
-// call-limits.ts — ARCHITECTURE §7 표의 호출별 요청 바이트·max_tokens·타임아웃·재시도·동시 수와 형식 오버헤드
-export function reservationMicroUsd(uniqueTextValues: number): number;
+// call-limits.ts — ARCHITECTURE §7 표의 호출별 요청 바이트·max_tokens·타임아웃·재시도·동시 수
 // subscription.ts
 export interface SubscriptionRow { status: string; currentPeriodStart: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; startedAt: string; endedAt: string | null }
 export function selectSubscription(rows: SubscriptionRow[]): SubscriptionRow | null;
@@ -41,7 +40,7 @@ export function planMessage(state: PlanState): { text: string; warning?: string 
 ```
 
 - 판정 순서는 USER_FLOWS §3 표의 위에서 아래다. 해지됨은 `free` 또는 `free_exhausted`가 된다.
-- ARCHITECTURE §7의 수치를 테스트로 고정한다: 구독 한도 3,333,333 µUSD, 최소 예약액 602,912(N ≤ 100), 최대 2,891,648(N = 1,000), 최소 예약액 < 한도 × 20%. 계산이 문서와 다르면 값을 맞추려 하지 말고 `blocked`로 멈추고 계산 근거를 적는다.
+- 경계를 테스트로 고정한다: 구독 한도 3,333,333 µUSD, 사용액이 한도보다 1 적으면 이용 가능, 같으면 `limit_reached`, 80%부터 `nearLimit`.
 - `current_period_end`와 정확히 같은 시각은 이용 불가로 본다.
 
 ## Acceptance Criteria
