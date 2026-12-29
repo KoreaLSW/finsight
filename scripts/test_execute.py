@@ -24,12 +24,12 @@ import execute as ex
 
 @pytest.fixture
 def tmp_project(tmp_path):
-    """phases/, CLAUDE.md, docs/ 를 갖춘 임시 프로젝트 구조."""
+    """phases/, AGENTS.md, docs/ 를 갖춘 임시 프로젝트 구조."""
     phases_dir = tmp_path / "phases"
     phases_dir.mkdir()
 
-    claude_md = tmp_path / "CLAUDE.md"
-    claude_md.write_text("# Rules\n- rule one\n- rule two", encoding="utf-8")
+    agents_md = tmp_path / "AGENTS.md"
+    agents_md.write_text("# Rules\n- rule one\n- rule two", encoding="utf-8")
 
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir()
@@ -146,7 +146,7 @@ class TestJsonHelpers:
 # ---------------------------------------------------------------------------
 
 class TestLoadGuardrails:
-    def test_loads_claude_md_and_docs(self, executor, tmp_project):
+    def test_loads_agents_md_and_docs(self, executor, tmp_project):
         with patch.object(ex, "ROOT", tmp_project):
             result = executor._load_guardrails()
         assert "# Rules" in result
@@ -167,18 +167,18 @@ class TestLoadGuardrails:
         assert arch_pos < guide_pos
 
     def test_loads_utf8_korean_files(self, executor, tmp_project):
-        (tmp_project / "CLAUDE.md").write_text("# 규칙\n- 비밀키는 서버에서만", encoding="utf-8")
+        (tmp_project / "AGENTS.md").write_text("# 규칙\n- 비밀키는 서버에서만", encoding="utf-8")
         (tmp_project / "docs" / "prd.md").write_text("# 제품 요구사항\n무료 3회", encoding="utf-8")
         with patch.object(ex, "ROOT", tmp_project):
             result = executor._load_guardrails()
         assert "비밀키는 서버에서만" in result
         assert "무료 3회" in result
 
-    def test_no_claude_md(self, executor, tmp_project):
-        (tmp_project / "CLAUDE.md").unlink()
+    def test_no_agents_md(self, executor, tmp_project):
+        (tmp_project / "AGENTS.md").unlink()
         with patch.object(ex, "ROOT", tmp_project):
             result = executor._load_guardrails()
-        assert "CLAUDE.md" not in result
+        assert "AGENTS.md" not in result
         assert "Architecture" in result
 
     def test_no_docs_dir(self, executor, tmp_project):
@@ -442,24 +442,24 @@ class TestCommitStep:
 
 
 # ---------------------------------------------------------------------------
-# _invoke_claude (mocked)
+# _invoke_codex (mocked)
 # ---------------------------------------------------------------------------
 
-class TestInvokeClaude:
-    def test_invokes_claude_with_correct_args(self, executor):
+class TestInvokeCodex:
+    def test_invokes_codex_with_correct_args(self, executor):
         mock_result = MagicMock(returncode=0, stdout='{"result": "ok"}', stderr="")
         step = {"step": 2, "name": "ui"}
         preamble = "PREAMBLE\n"
 
-        with patch("shutil.which", return_value="C:/npm/claude.cmd"), \
+        with patch("shutil.which", return_value="C:/npm/codex.cmd"), \
              patch("subprocess.run", return_value=mock_result) as mock_run:
-            output = executor._invoke_claude(step, preamble)
+            output = executor._invoke_codex(step, preamble)
 
         cmd = mock_run.call_args[0][0]
-        assert cmd[0] == "C:/npm/claude.cmd"
-        assert "-p" in cmd
-        assert "--dangerously-skip-permissions" in cmd
-        assert "--output-format" in cmd
+        assert cmd[0] == "C:/npm/codex.cmd"
+        assert cmd[1] == "exec"
+        assert "--dangerously-bypass-approvals-and-sandbox" in cmd
+        assert cmd[-1] == "-"  # 프롬프트는 stdin에서 읽는다
 
     def test_sends_prompt_via_stdin_not_argv(self, executor):
         # Windows cmd.exe는 명령줄 8191자 제한과 줄바꿈 문제가 있어 프롬프트를 stdin으로 보낸다
@@ -467,7 +467,7 @@ class TestInvokeClaude:
         step = {"step": 2, "name": "ui"}
 
         with patch("subprocess.run", return_value=mock_result) as mock_run:
-            executor._invoke_claude(step, "PREAMBLE\n")
+            executor._invoke_codex(step, "PREAMBLE\n")
 
         cmd = mock_run.call_args[0][0]
         prompt = mock_run.call_args[1]["input"]
@@ -475,12 +475,12 @@ class TestInvokeClaude:
         assert "UI를 구현하세요" in prompt
         assert not any("PREAMBLE" in arg for arg in cmd)
 
-    def test_decodes_claude_io_as_utf8(self, executor):
+    def test_decodes_codex_io_as_utf8(self, executor):
         mock_result = MagicMock(returncode=0, stdout="{}", stderr="")
         step = {"step": 2, "name": "ui"}
 
         with patch("subprocess.run", return_value=mock_result) as mock_run:
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
 
         assert mock_run.call_args[1]["encoding"] == "utf-8"
 
@@ -490,16 +490,16 @@ class TestInvokeClaude:
 
         with patch("shutil.which", return_value=None), \
              patch("subprocess.run", return_value=mock_result) as mock_run:
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
 
-        assert mock_run.call_args[0][0][0] == "claude"
+        assert mock_run.call_args[0][0][0] == "codex"
 
     def test_output_json_is_utf8(self, executor):
         mock_result = MagicMock(returncode=0, stdout="완료했습니다 ✅", stderr="")
         step = {"step": 2, "name": "ui"}
 
         with patch("subprocess.run", return_value=mock_result):
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
 
         raw = (executor._phase_dir / "step2-output.json").read_bytes().decode("utf-8")
         assert "완료했습니다 ✅" in raw
@@ -509,7 +509,7 @@ class TestInvokeClaude:
         step = {"step": 2, "name": "ui"}
 
         with patch("subprocess.run", return_value=mock_result):
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
 
         output_file = executor._phase_dir / "step2-output.json"
         assert output_file.exists()
@@ -521,7 +521,7 @@ class TestInvokeClaude:
     def test_nonexistent_step_file_exits(self, executor):
         step = {"step": 99, "name": "nonexistent"}
         with pytest.raises(SystemExit) as exc_info:
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
         assert exc_info.value.code == 1
 
     def test_timeout_is_1800(self, executor):
@@ -529,7 +529,7 @@ class TestInvokeClaude:
         step = {"step": 2, "name": "ui"}
 
         with patch("subprocess.run", return_value=mock_result) as mock_run:
-            executor._invoke_claude(step, "preamble")
+            executor._invoke_codex(step, "preamble")
 
         assert mock_run.call_args[1]["timeout"] == 1800
 

@@ -62,13 +62,16 @@ def run_block_dangerous(command, cwd):
     return run_bash(["-c", bash_hook_command()], payload, cwd)
 
 
+DANGEROUS_COMMANDS = [
+    "rm -rf build",
+    "git push --force origin main",
+    "git reset --hard HEAD~1",
+    "psql -c 'DROP TABLE users'",
+]
+
+
 class TestBlockDangerous:
-    @pytest.mark.parametrize("command", [
-        "rm -rf build",
-        "git push --force origin main",
-        "git reset --hard HEAD~1",
-        "psql -c 'DROP TABLE users'",
-    ])
+    @pytest.mark.parametrize("command", DANGEROUS_COMMANDS)
     def test_blocks_dangerous_command(self, command, tmp_path):
         result = run_block_dangerous(command, tmp_path)
         assert result.returncode == 2  # Claude Code는 exit 2일 때만 도구 호출을 막는다
@@ -136,3 +139,115 @@ class TestTddGuard:
         (project / "package.json").unlink()
         target = str(project / "src" / "lib" / "money.ts")
         assert tdd_decision(target, project) == "allow"
+
+
+# ---------------------------------------------------------------------------
+# .codex/hooks.json — Codex용 훅 (scripts/hooks/codex-hook.mjs)
+# ---------------------------------------------------------------------------
+
+CODEX_HOOKS = ROOT / ".codex" / "hooks.json"
+CODEX_HOOK = ROOT / "scripts" / "hooks" / "codex-hook.mjs"
+
+
+def run_codex_hook(payload, cwd):
+    return subprocess.run(
+        [shutil.which("node"), str(CODEX_HOOK)],
+        input=json.dumps({"cwd": str(cwd), **payload}),
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd,
+    )
+
+
+def codex_shell(command, cwd):
+    return run_codex_hook(
+        {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}, cwd)
+
+
+def codex_patch(body, cwd):
+    patch = f"*** Begin Patch\n{body}\n*** End Patch"
+    return run_codex_hook(
+        {"hook_event_name": "PreToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}}, cwd)
+
+
+class TestCodexHooksConfig:
+    def test_registers_hooks_with_existing_script(self):
+        hooks = json.loads(CODEX_HOOKS.read_text(encoding="utf-8"))["hooks"]
+        assert [g["matcher"] for g in hooks["PreToolUse"]] == ["^(Bash|apply_patch)$"]
+        for group in hooks["PreToolUse"] + hooks["Stop"]:
+            assert group["hooks"][0]["command"] == "node scripts/hooks/codex-hook.mjs"
+        assert CODEX_HOOK.exists()
+
+
+class TestCodexBlockDangerous:
+    @pytest.mark.parametrize("command", DANGEROUS_COMMANDS + [
+        "Remove-Item -Recurse -Force build",  # Windows의 Codex는 PowerShell을 쓴다
+        "Remove-Item build -Force -Recurse",
+    ])
+    def test_blocks_dangerous_command(self, command, tmp_path):
+        result = codex_shell(command, tmp_path)
+        assert result.returncode == 2
+        assert "BLOCKED" in result.stderr
+
+    @pytest.mark.parametrize("command", [
+        "ls -la",
+        "git push origin main",
+        "git reset HEAD file.txt",
+        "Remove-Item a.txt",
+    ])
+    def test_allows_safe_command(self, command, tmp_path):
+        result = codex_shell(command, tmp_path)
+        assert result.returncode == 0, result.stderr
+
+
+class TestCodexTddGuard:
+    def test_denies_impl_without_test(self, project):
+        result = codex_patch("*** Add File: src/lib/money.ts\n+export {}", project)
+        assert result.returncode == 2
+        assert "TDD GUARD" in result.stderr
+
+    def test_denies_when_any_file_lacks_test(self, project):
+        result = codex_patch("*** Add File: README.md\n+x\n*** Update File: src/lib/money.ts\n@@\n+x", project)
+        assert result.returncode == 2
+
+    def test_denies_move_target_without_test(self, project):
+        (project / "src" / "lib" / "a.test.ts").write_text("")
+        result = codex_patch("*** Update File: src/lib/a.ts\n*** Move to: src/lib/b.ts\n@@\n+x", project)
+        assert result.returncode == 2
+
+    def test_allows_impl_with_test(self, project):
+        (project / "src" / "lib" / "money.test.ts").write_text("")
+        result = codex_patch("*** Add File: src/lib/money.ts\n+export {}", project)
+        assert result.returncode == 0, result.stderr
+
+    def test_allows_test_file(self, project):
+        result = codex_patch("*** Add File: src/lib/money.test.ts\n+x", project)
+        assert result.returncode == 0, result.stderr
+
+
+class TestCodexStop:
+    def _stop(self, cwd, active=False):
+        return run_codex_hook({"hook_event_name": "Stop", "stop_hook_active": active}, cwd)
+
+    def _scripts(self, project, test_exit):
+        ok = 'node -e "process.exit(0)"'
+        scripts = {"lint": ok, "build": ok, "test": f'node -e "process.exit({test_exit})"'}
+        (project / "package.json").write_text(json.dumps({"scripts": scripts}))
+
+    def test_skips_without_package_json(self, tmp_path):
+        result = self._stop(tmp_path)
+        assert result.returncode == 0 and json.loads(result.stdout) == {}
+
+    def test_passes_when_checks_pass(self, project):
+        self._scripts(project, 0)
+        result = self._stop(project)
+        # Stop은 exit 0일 때 stdout이 JSON이어야 한다 (npm 로그가 섞이면 안 된다)
+        assert result.returncode == 0 and json.loads(result.stdout) == {}
+
+    def test_continues_when_check_fails(self, project):
+        self._scripts(project, 1)
+        result = self._stop(project)
+        assert result.returncode == 2
+        assert "npm run test" in result.stderr
+
+    def test_does_not_loop(self, project):
+        self._scripts(project, 1)
+        assert self._stop(project, active=True).returncode == 0

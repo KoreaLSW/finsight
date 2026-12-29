@@ -177,9 +177,9 @@ class StepExecutor:
 
     def _load_guardrails(self) -> str:
         sections = []
-        claude_md = ROOT / "CLAUDE.md"
-        if claude_md.exists():
-            sections.append(f"## 프로젝트 규칙 (CLAUDE.md)\n\n{claude_md.read_text(encoding='utf-8')}")
+        agents_md = ROOT / "AGENTS.md"
+        if agents_md.exists():
+            sections.append(f"## 프로젝트 규칙 (AGENTS.md)\n\n{agents_md.read_text(encoding='utf-8')}")
         docs_dir = ROOT / "docs"
         if docs_dir.is_dir():
             for doc in sorted(docs_dir.glob("*.md")):
@@ -225,9 +225,9 @@ class StepExecutor:
             f"   {commit_example}\n\n---\n\n"
         )
 
-    # --- Claude 호출 ---
+    # --- Codex 호출 ---
 
-    def _invoke_claude(self, step: dict, preamble: str) -> dict:
+    def _invoke_codex(self, step: dict, preamble: str) -> dict:
         step_num, step_name = step["step"], step["name"]
         step_file = self._phase_dir / f"step{step_num}.md"
 
@@ -236,17 +236,17 @@ class StepExecutor:
             sys.exit(1)
 
         prompt = preamble + step_file.read_text(encoding="utf-8")
-        claude_path = shutil.which("claude") or "claude"  # Windows: npm이 설치한 claude.cmd를 찾는다
+        codex_path = shutil.which("codex") or "codex"  # Windows: npm이 설치한 codex.cmd를 찾는다
         result = subprocess.run(
-            [claude_path, "-p", "--dangerously-skip-permissions", "--output-format", "json"],
+            [codex_path, "exec", "--dangerously-bypass-approvals-and-sandbox", "-"],
             input=prompt,  # 긴 프롬프트는 명령줄 대신 stdin으로 (cmd.exe 8191자 제한)
             cwd=self._root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800,
         )
 
         if result.returncode != 0:
-            print(f"\n  WARN: Claude가 비정상 종료됨 (code {result.returncode})")
+            print(f"\n  WARN: Codex가 비정상 종료됨 (code {result.returncode})")
             if result.stderr:
-                print(f"  stderr: {result.stderr[:500]}")
+                print(f"  stderr: {result.stderr[-500:]}")  # Codex는 진행 로그도 stderr에 쓰므로 끝부분을 본다
 
         output = {
             "step": step_num, "name": step_name,
@@ -309,7 +309,7 @@ class StepExecutor:
                 tag += f" [retry {attempt}/{self.MAX_RETRIES}]"
 
             with progress_indicator(tag) as pi:
-                self._invoke_claude(step, preamble)
+                self._invoke_codex(step, preamble)
                 elapsed = int(pi.elapsed)
 
             index = self._read_json(self._index_file)
